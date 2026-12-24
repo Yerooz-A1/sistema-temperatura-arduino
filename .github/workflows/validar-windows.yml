@@ -1,0 +1,48 @@
+name: Validar instalador de temperatura
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'pruebas/**'
+      - '.github/workflows/validar-windows.yml'
+permissions:
+  contents: read
+jobs:
+  construir:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconstruir desde archivos verificados por SHA256
+        run: |
+          curl -fLsS --retry 3 https://github.com/Yerooz-A1/sistema-temperatura-arduino/releases/download/v1.0.9/SistemaTemperatura-Instalador.exe -o original.exe
+          curl -fLsS --retry 3 https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl -o pruebas/colorama-0.4.6-py2.py3-none-any.whl
+          python3 pruebas/reparar_v109_r2.py original.exe SistemaTemperatura-Instalador.exe
+          sha256sum SistemaTemperatura-Instalador.exe > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidato
+          path: |
+            SistemaTemperatura-Instalador.exe
+            SHA256SUMS
+  instalar:
+    needs: construir
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidato
+      - shell: pwsh
+        run: |
+          $hash = (Get-FileHash .\SistemaTemperatura-Instalador.exe).Hash
+          if ($hash -ne ((Get-Content .\SHA256SUMS) -split ' ')[0]) { throw 'SHA256 distinto' }
+          .\pruebas\windows.ps1
