@@ -1,11 +1,11 @@
 $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path '.\SistemaTemperatura-Instalador.exe').Path
 $log = Join-Path $env:TEMP 'SistemaTemperatura-instalacion-v109.log'
-$base = Join-Path $env:LOCALAPPDATA 'Programs\SistemaTemperatura'
+$base = Join-Path $env:RUNNER_TEMP 'Prueba con espacios y tildes á\SistemaTemperatura'
 if (Test-Path $base) { throw 'Usar una máquina de prueba sin instalación anterior.' }
 foreach ($pass in 1,2) {
     Write-Output "Prueba de instalación $pass"
-    $proc = Start-Process -FilePath $exe -ArgumentList '--test' -PassThru
+    $proc = Start-Process -FilePath $exe -ArgumentList ('--test "' + $base + '"') -PassThru
     try {
         if (-not $proc.WaitForExit(180000)) {
             $proc.Kill()
