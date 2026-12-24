@@ -46,3 +46,22 @@ jobs:
           $hash = (Get-FileHash .\SistemaTemperatura-Instalador.exe).Hash
           if ($hash -ne ((Get-Content .\SHA256SUMS) -split ' ')[0]) { throw 'SHA256 distinto' }
           .\pruebas\windows.ps1
+  publicar:
+    needs: instalar
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Yerooz-A1/sistema-temperatura-arduino'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidato
+      - name: Publicar solo la revisión verificada
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          echo 'a17e01c1acb765e5657d39f765b44a80064e18767d12fc1237dd294f253418f8  SistemaTemperatura-Instalador.exe' | sha256sum --check
+          if gh release view v1.0.10 >/dev/null 2>&1; then exit 0; fi
+          gh release create v1.0.10 SistemaTemperatura-Instalador.exe SHA256SUMS --target "$GITHUB_SHA" --latest --title "Sistema de Temperatura Arduino 1.0.10" --notes "Corrección de instalación para Windows x64. Incluye Colorama y las rutas necesarias de PyWin32. Se conserva el programa de la versión 1.0.9, incluida su carpeta interna. Cierra la aplicación antes de instalar. Para registrar datos se requiere Excel de escritorio. Para medir se necesita Arduino Uno AVR compatible, controlador USB y sensor. Confirma el cambio de firmware solo si deseas reemplazar el programa de la placa."
